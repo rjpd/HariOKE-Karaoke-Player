@@ -1,46 +1,62 @@
+
 name: Build HariOKE for Windows
 
 on:
-  push:
-    branches: [main, master]
-    tags: ["v*"]
   workflow_dispatch:
+  push:
+    tags:
+      - "v*"
 
 permissions:
   contents: write
 
 jobs:
-  build-windows:
+  build:
     runs-on: windows-latest
+
     steps:
-      - name: Check out repository
+      - name: Checkout source code
         uses: actions/checkout@v4
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-          cache: pip
+
+      - name: Upgrade pip
+        run: |
+          python -m pip install --upgrade pip
 
       - name: Install dependencies
         run: |
-          python -m pip install --upgrade pip
           pip install -r requirements.txt
+          pip install pyinstaller
 
-      - name: Build HariOKE executable
+      - name: Check required files
         run: |
-          python -m PyInstaller --noconfirm --clean --onefile --windowed --name HariOKE --hidden-import=mido.backends.rtmidi --hidden-import=PIL.ImageTk --hidden-import=PIL.ImageSequence --hidden-import=imageio_ffmpeg HariOKE.py
+          if (!(Test-Path "HariOKE.py")) {
+            Write-Error "HariOKE.py is missing."
+            exit 1
+          }
 
-      - name: Upload executable artifact
+          if (!(Test-Path "HariOKE.ico")) {
+            Write-Error "HariOKE.ico is missing."
+            exit 1
+          }
+
+      - name: Build HariOKE EXE
+        run: |
+          pyinstaller --noconfirm --clean --onefile --windowed --icon=HariOKE.ico --name HariOKE HariOKE.py
+
+      - name: Upload EXE artifact
         uses: actions/upload-artifact@v4
         with:
-          name: HariOKE-Windows-x64
+          name: HariOKE-Windows
           path: dist/HariOKE.exe
           if-no-files-found: error
-          retention-days: 30
 
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
           files: dist/HariOKE.exe
