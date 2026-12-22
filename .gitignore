@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyd
+.venv/
+venv/
+.env/
+
+# PyInstaller
+build/
+dist/
+*.spec
+_pyinstaller_work/
+_pyinstaller_spec/
+
+# HariOKE user data / media
+*.sf2
+*.sf3
+*.mid
+*.midi
+*.kar
+*.mp3
+*.wav
+*.flac
+*.mp4
+*.mkv
+*.avi
+
+# Logs and local settings
+crash.log
+*.log
+.HariOKE*
+HariOKE_settings.json
