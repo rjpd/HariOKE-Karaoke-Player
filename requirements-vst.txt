@@ -1,0 +1,2 @@
+# Optional: extra VST plugin host (not every Python version has a wheel)
+dawdreamer

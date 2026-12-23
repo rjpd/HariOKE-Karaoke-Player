@@ -1,33 +1,26 @@
-# Python
 __pycache__/
 *.py[cod]
-*.pyd
 .venv/
 venv/
-.env/
-
-# PyInstaller
 build/
 dist/
+release/
 *.spec
-_pyinstaller_work/
-_pyinstaller_spec/
-
-# HariOKE user data / media
+*.log
+# downloaded or third-party binaries (do not commit)
+*.dll
+ffmpeg.exe
 *.sf2
-*.sf3
+# songs and media (copyrighted material)
 *.mid
 *.midi
 *.kar
 *.mp3
-*.wav
-*.flac
 *.mp4
-*.mkv
-*.avi
-
-# Logs and local settings
-crash.log
-*.log
-.HariOKE*
-HariOKE_settings.json
+*.wav
+# personal settings
+harioke_settings.json
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
