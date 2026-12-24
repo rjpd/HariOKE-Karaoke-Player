@@ -1,4 +1,4 @@
-![HariOKE Digital Karaoke Player Banner](https://i.postimg.cc/KjwW4PMT/5e18c326-d99e-4e78-8540-35e969b3acce.png)
+![HariOKE Digital Karaoke Player Banner](https://github.com/rjpd/HariOKE-Karaoke-Player/blob/main/assets/icon.ico)
 
 # HariOKE Karaoke Player
 
