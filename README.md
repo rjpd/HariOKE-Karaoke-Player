@@ -1,4 +1,4 @@
-![HariOKE Digital Karaoke Player Banner](image_52e37c.png)
+![HariOKE Digital Karaoke Player Banner](https://i.postimg.cc/KjwW4PMT/5e18c326-d99e-4e78-8540-35e969b3acce.png)
 
 # HariOKE Karaoke Player
 
@@ -9,7 +9,7 @@
 
 *Completely free—no strings attached.*
 
-![HariOKE Full-Screen Karaoke Display](image_52eac2.jpg)
+![HariOKE Full-Screen Karaoke Display](https://i.postimg.cc/7Z7FGWXm/dedacbfc-2b96-41fb-a48e-39496f91799b.jpg)
 
 ---
 
