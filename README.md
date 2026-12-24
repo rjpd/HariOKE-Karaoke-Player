@@ -28,7 +28,7 @@
 **Audio & Vocal Enhancements**
 * **Flexible MIDI Output:** Supports external MIDI hardware, BASSMIDI (SoundFonts), and multitimbral VSTi software synthesizers.
 * **Custom Drums:** Swap out default drum tracks using your own custom drum samples.
-* **VoxRadar:** Get real-time pitch guidance as you sing.
+* **VoxRadar:** Get real-time pitch guidance as you sing with real-time scoring.
 * **Auto Key Adjustment:** Automatically shift song keys to match your vocal range.
 * **Rhythm Modes:** Switch up styles for a customized singing experience.
 * **Pro Audio Tweaks:** Built-in audio enhancements tailored for karaoke enthusiasts.
