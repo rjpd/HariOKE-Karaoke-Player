@@ -1,51 +1,54 @@
-# HariOKE
+![HariOKE Digital Karaoke Player Banner](image_52e37c.png)
 
-A MIDI karaoke jukebox. Point it at a song folder, type a song code and press Enter to play or reserve.
+# HariOKE Karaoke Player
 
-Version 1.0.0 (codename *Abra*) by RJPD
+[![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-blue)](#)
+[![License](https://img.shields.io/badge/License-Free-brightgreen)](#)
 
-## Features
+**HariOKE Karaoke Player** is a customizable MIDI and media player for Windows 10 and 11, featuring a full-screen karaoke display and classic song-code selection inspired by traditional karaoke machines in the Philippines.
 
-- MIDI karaoke playback through an external MIDI port or BASSMIDI with a SoundFont (`.sf2`)
-- Video backgrounds and MTV playback
-- Phone remote control with PIN, including phone microphone support
-- Microphone scoring
-- VST instrument hosting
+*Completely free—no strings attached.*
 
-## Download (Windows)
+![HariOKE Full-Screen Karaoke Display](image_52eac2.jpg)
 
-Get `HariOKE-windows-x64.zip` from the **Releases** page, extract it, and run `HariOKE.exe`.
+---
 
-## Run from source
+## Key Features
 
-Requires Python 3.12 with Tkinter.
+**Playback & Visuals**
+* **Broad Format Support:** Play MIDI (`.mid`), Karaoke (`.kar`), video, and audio files with synchronized LRC lyrics.
+* **Custom Background Videos (BGV):** Use background videos in any major video format.
+* **Customizable Interface:** Tailor the look and feel of the player to match your setup.
 
-```bash
-pip install -r requirements.txt
-python HariOKE_Karaoke_Player.py
-```
+**Controls & Navigation**
+* **Smart Search:** Quickly find tracks by song code, title, or artist.
+* **Web-Based Remote & Mic:** Control playback from any device on your local network using a web browser—complete with built-in microphone support.
+* **Custom Shortcuts:** Set up personalized keyboard shortcuts for fast navigation.
 
-Add `--setup` to show the setup screen again.
+**Audio & Vocal Enhancements**
+* **Flexible MIDI Output:** Supports external MIDI hardware, BASSMIDI (SoundFonts), and multitimbral VSTi software synthesizers.
+* **Custom Drums:** Swap out default drum tracks using your own custom drum samples.
+* **VoxRadar:** Get real-time pitch guidance as you sing.
+* **Auto Key Adjustment:** Automatically shift song keys to match your vocal range.
+* **Rhythm Modes:** Switch up styles for a customized singing experience.
+* **Pro Audio Tweaks:** Built-in audio enhancements tailored for karaoke enthusiasts.
 
-## Songs
+---
 
-Name files `CODE - TITLE - ARTIST.mid`. No songs are included; use only music you have the right to use.
+## Getting Started
 
-## Sound
+### 1. Organize Your Files
+Create separate folders for your MIDI files, MTV videos, audio files, background videos (BGV), score sounds, and digit sounds, then follow these naming conventions:
 
-- **External MIDI port:** for example CoolSoft VirtualMIDISynth, installed separately.
-- **BASSMIDI:** the program can download `bass.dll` and `bassmidi.dll` from Settings. BASS is free for non-commercial use only; commercial use needs a license from [Un4seen](https://www.un4seen.com/).
+* **Songs (MIDI, Audio, and MTV):** Name your files using the format:  
+  `CODE - TITLE - ARTIST.ext` *(replace `.ext` with the actual file extension).*
+* **Score Sounds:** Name audio files by score range (e.g., `0-20.mp3`, `0-9.mp3`). Any audio file extension is supported.
+* **Digit Sounds:** Name audio files sequentially by number (e.g., `0.mp3`, `1.mp3`, etc.).
 
-## Phone remote
+Once your files are ready, open **Settings > Library settings** in HariOKE and link each folder to its corresponding directory.
 
-The remote is off by default. When enabled, it accepts connections from your local network. Change the default PIN (`0000`) in Settings, and don't expose the port to the internet.
-
-## Build
-
-Run `build_exe.bat` on Windows. Pushing a tag such as `v1.0.0` builds the program on GitHub Actions and publishes a release.
-
-Errors are written to `%APPDATA%\HariOKE\crash.log`.
-
-## License
-
-[GPL-3.0](LICENSE). Third-party libraries keep their own licenses; they are listed on the program's About tab.
+### 2. Configure Your MIDI Output
+Choose the MIDI engine that best fits your setup:
+* **External MIDI Port:** Select a connected USB hardware synth or a virtual MIDI tool like *CoolSoft VirtualMIDIsynth* or *loopMIDI*. (Supports up to 32-channel MIDI output.)
+* **BASSMIDI:** Browse and load your preferred SoundFont (`.sf2`/`.sfz`) file.
+* **VSTi Synth:** Locate and load the `.dll` file for your multitimbral VST synthesizer (e.g., *Roland Sound Canvas* or *Purity*).
