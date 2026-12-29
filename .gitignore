@@ -1,0 +1,25 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+build/
+dist/
+*.spec
+*.exe
+*.log
+# Downloaded binaries, models and SoundFonts
+*.dll
+*.sf2
+*.pt
+models/
+# Song and video libraries
+*.mid
+*.midi
+*.kar
+*.cdg
+*.lrc
+*.elrc
+*.mp3
+*.mp4
+*.mkv
+*.wav

@@ -1,0 +1,19 @@
+-r requirements.txt
+# Video and audio files
+av
+moderngl
+opencv-python
+pygame
+imageio-ffmpeg
+soundfile
+# VST / plugin hosting
+pedalboard
+dawdreamer
+# Phone microphone
+aiortc
+cryptography
+soundcard
+# Downloads and AI tools
+yt-dlp[default]
+demucs
+faster-whisper
