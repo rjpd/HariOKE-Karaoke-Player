@@ -19,6 +19,7 @@ import atexit
 import base64
 import weakref
 import bisect
+import contextlib
 import difflib
 import gc
 import hashlib
@@ -56,7 +57,9 @@ from types import SimpleNamespace
 # --------------------------------------------------------------------------
 FROZEN = bool(getattr(sys, "frozen", False)) or "__compiled__" in globals()
 APP_NAME = "HariOKE"
-APP_VERSION = "1.0.2"
+os.environ.setdefault("HF_HUB_DISABLE_XET", "1")   # downloads grow on disk, so progress moves
+os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS", "1")   # real files: some PCs refuse to follow links
+APP_VERSION = "1.0.4"
 APP_CODENAME = "Katana"
 APP_DEVELOPER = "RJPD"
 APP_CREDITS = (("Developed by", APP_DEVELOPER),)      # (role, name) rows of the About page
@@ -3396,12 +3399,25 @@ def download_bass(dest=BASS_DOWNLOAD_DIR):
     import urllib.request
     import zipfile
     files = {}
-    for url, dll in BASS_URLS:
+    urls = BASS_URLS
+    if sys.platform.startswith("linux"):
+        urls = (("https://www.un4seen.com/files/bass24-linux.zip", "libbass.so"),
+                ("https://www.un4seen.com/files/bassmidi24-linux.zip", "libbassmidi.so"))
+    for url, dll in urls:
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
         with urllib.request.urlopen(req, timeout=60) as r:
             data = r.read()
         with zipfile.ZipFile(io.BytesIO(data)) as z:        # 32-bit DLL at the top, 64-bit one in x64/
-            files[dll] = z.read("x64/" + dll if sys.maxsize > 2 ** 32 else dll)
+            if sys.platform.startswith("linux"):    # one folder per processor in the zip
+                import platform
+                arch = {"x86_64": ("x86_64", "x64"), "aarch64": ("aarch64",)}.get(platform.machine(), ())
+                member = next((n for n in z.namelist() if n.endswith(dll)
+                               and any(a in n.split("/") for a in arch)), None)
+                if member is None:
+                    raise RuntimeError("No %s for this processor in %s" % (dll, url))
+                files[dll] = z.read(member)
+            else:
+                files[dll] = z.read("x64/" + dll if sys.maxsize > 2 ** 32 else dll)
     os.makedirs(dest, exist_ok=True)
     for dll, data in files.items():
         with open(os.path.join(dest, dll), "wb") as f:
@@ -4919,6 +4935,58 @@ def align_plain(texts, heard, duration):
         body = "".join(f"<{_lrc_stamp(starts[u])}>{units[u]}" for u in row).rstrip()
         out.append(f"[{_lrc_stamp(starts[row[0]])}]{body}<{_lrc_stamp(end)}>")
     return "\n".join(out), len(known)
+
+
+@contextlib.contextmanager
+def model_progress(total_mb, report):
+    """While the block runs, report(percent, mb) as model files grow in the download caches."""
+    cache = os.path.join(os.path.expanduser("~"), ".cache")
+    hf = os.environ.get("HF_HOME") or os.path.join(cache, "huggingface")
+    folders = [os.environ.get("HF_HUB_CACHE") or os.path.join(hf, "hub"),
+               os.environ.get("TORCH_HOME") or os.path.join(cache, "torch")]
+
+    def size():
+        total = 0
+        for folder in folders:
+            for root, _dirs, files in os.walk(folder):
+                for name in files:
+                    path = os.path.join(root, name)
+                    try:
+                        if not os.path.islink(path):
+                            total += os.path.getsize(path)
+                    except OSError:
+                        pass
+        return total
+
+    start, stop = size(), threading.Event()
+
+    def watch():
+        while not stop.wait(0.5):
+            mb = (size() - start) / 1e6
+            if mb > 1:
+                report(min(99, int(mb * 100 / total_mb)), mb)
+
+    thread = threading.Thread(target=watch, daemon=True)
+    thread.start()
+    try:
+        yield
+    finally:
+        stop.set()
+        thread.join()
+
+
+def load_whisper(size):
+    """The speech model.  A broken download (model.bin cannot be opened) is fetched again, once."""
+    from faster_whisper import WhisperModel
+    try:
+        return WhisperModel(size, device="cpu", compute_type="int8")
+    except Exception as e:
+        if "model.bin" not in str(e):
+            raise
+        from huggingface_hub.constants import HF_HUB_CACHE
+        shutil.rmtree(os.path.join(HF_HUB_CACHE, f"models--Systran--faster-whisper-{size}"),
+                      ignore_errors=True)
+        return WhisperModel(size, device="cpu", compute_type="int8")
 
 
 def speech_samples(wav_path, rate=16000):
@@ -9611,20 +9679,32 @@ class App:
         return {"ok": True, "msg": ""}
 
     def on_close(self):
-        self.remote.stop()
+        # a driver, plugin or thread that will not stop must not leave the program running
+        watchdog = threading.Timer(8.0, os._exit, (0,))
+        watchdog.daemon = True
+        watchdog.start()
+
+        def safely(step):                    # one failing step must not skip the rest
+            try:
+                step()
+            except Exception:
+                _log_exception(*sys.exc_info())
+
+        safely(lambda: save_config(self.cfg))
+        safely(self.remote.stop)
         pl = self.pages.get("PlayerPage")
-        if pl and pl.player:
-            pl.player.stop()
         if pl:
-            pl._close_bgv()
+            if pl.player:
+                safely(pl.player.stop)
+            safely(pl._close_bgv)
             if pl.mic is not None:
-                pl.mic.stop()
+                safely(pl.mic.stop)
         for pg in self.pages.values():                    # settings "Test microphone" running?
             if hasattr(pg, "_mic_stop_test"):
-                pg._mic_stop_test()
+                safely(pg._mic_stop_test)
         if self.backend:
-            self.backend.close()
-        save_config(self.cfg)
+            safely(self.backend.close)
+        safely(lambda: save_config(self.cfg))
         self.destroy()
 
 
@@ -23005,6 +23085,10 @@ if __name__ == "__main__":
             self.busy, self.stop, self.percent = True, False, 0
             threading.Thread(target=self._work, args=job, daemon=True).start()
 
+        def _downloading(self, what, percent, mb):
+            self.percent = percent
+            self.status = f"Downloading the {what}: {percent}% ({mb:.0f} MB)"
+
         def _step(self, percent, text):
             if self.stop:
                 raise InterruptedError
@@ -23061,7 +23145,9 @@ if __name__ == "__main__":
                     sound = torch.from_numpy(mix.T.copy())
                     self._step(15, "Separating the vocals\u2026 this takes several minutes on a CPU "
                                    "(the first time also downloads the model).")
-                    model = get_model(model_name)
+                    with self.m.model_progress(340 if model_name == "htdemucs_ft" else 84,
+                                             lambda p, mb: self._downloading("vocal model", p, mb)):
+                        model = get_model(model_name)
                     ref = sound.mean(0)
                     mean, std = ref.mean(), ref.std() + 1e-8
                     out = apply_model(model, ((sound - mean) / std)[None], split=True, overlap=0.25,
@@ -23110,7 +23196,9 @@ if __name__ == "__main__":
                         try:
                             self._step(75, f"Loading the '{size}' speech model\u2026")
                             from faster_whisper import WhisperModel
-                            ear = WhisperModel(size, device="cpu", compute_type="int8")
+                            with self.m.model_progress({"small": 485, "large-v3": 3090}.get(size, 1530),
+                                                     lambda p, mb: self._downloading("speech model", p, mb)):
+                                ear = self.m.load_whisper(size)
                             segments, about = ear.transcribe(
                                 self.m.speech_samples(save("vocals.wav", vocals)), language=lang,
                                 word_timestamps=True, beam_size=5, vad_filter=False,
@@ -24519,6 +24607,10 @@ if __name__ == "__main__":
             self.model_button = self._button("Install model", self.install_model)
             lay.addWidget(self.win._row(self.auto_button, QLabel("Model:"), self.size_box,
                                         self.model_button, QLabel("Language:"), self.lang_box))
+            from PySide6.QtWidgets import QProgressBar
+            self.model_bar = QProgressBar(maximum=100)
+            self.model_bar.hide()
+            lay.addWidget(self.model_bar)
             self.have = {}                  # model size -> installed? (None = being checked)
             self.installing, self.install_note, self.install_error = None, "", None
             self.model_timer = QTimer(self, interval=300)
@@ -24645,7 +24737,8 @@ if __name__ == "__main__":
             try:
                 from faster_whisper import download_model
                 folder = download_model(size, local_files_only=True)
-                return os.path.isfile(os.path.join(folder, "model.bin"))
+                with open(os.path.join(folder, "model.bin"), "rb") as f:   # must really open
+                    return bool(f.read(1))
             except Exception:
                 return False
 
@@ -24659,6 +24752,7 @@ if __name__ == "__main__":
                                     QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes) != QMessageBox.Yes:
                 return
             self.installing, self.install_note, self.install_error = size, "Preparing\u2026", None
+            self.download_base = None
 
             def work():
                 try:
@@ -24696,10 +24790,22 @@ if __name__ == "__main__":
             download_model(size)
 
         def _downloaded_mb(self, size):
+            """MB that arrived since this download started."""
             try:
                 from huggingface_hub.constants import HF_HUB_CACHE
-                blobs = os.path.join(HF_HUB_CACHE, f"models--Systran--faster-whisper-{size}", "blobs")
-                return sum(e.stat().st_size for e in os.scandir(blobs)) / 1e6
+                total = 0
+                for folder in (HF_HUB_CACHE, os.path.join(os.path.dirname(HF_HUB_CACHE), "xet")):
+                    for root, _dirs, files in os.walk(folder):
+                        for name in files:
+                            path = os.path.join(root, name)
+                            try:                 # asks the file itself: a Windows folder
+                                if not os.path.islink(path):   # listing lags while it is written
+                                    total += os.path.getsize(path)
+                            except OSError:
+                                pass
+                if self.download_base is None:
+                    self.download_base = total
+                return max(0, total - self.download_base) / 1e6
             except Exception:
                 return 0.0
 
@@ -24720,12 +24826,17 @@ if __name__ == "__main__":
                     done = self._downloaded_mb(self.installing)
                     percent = min(99, int(done * 100 / self.MODEL_MB[self.installing]))
                     text = f"Downloading {percent}%"
+                    self.model_bar.setRange(0, 100)
+                    self.model_bar.setValue(percent)
+                else:
+                    self.model_bar.setRange(0, 0)           # installing the library: busy
             elif self.have.get(size) is None:
                 text = "Checking\u2026"
             elif self.have[size]:
                 text = "Model installed \u2713"
             else:
                 text = f"Install model ({self.MODEL_MB[size]} MB)"
+            self.model_bar.setVisible(bool(self.installing))
             self.model_button.setText(text)
             self.model_button.setEnabled(not self.installing and not self.detecting
                                          and self.have.get(size) is False)
@@ -24849,7 +24960,7 @@ if __name__ == "__main__":
                 try:
                     from faster_whisper import WhisperModel
                     if self.model is None or self.model[0] != size:
-                        self.model = (size, WhisperModel(size, device="cpu", compute_type="int8"))
+                        self.model = (size, load_whisper(size))
                     segments, about = self.model[1].transcribe(
                         self.m.speech_samples(wav), language=code, word_timestamps=True, beam_size=5,
                         vad_filter=False,                   # it tends to cut singing away
@@ -25757,7 +25868,7 @@ if __name__ == "__main__":
                     field("sf2"), "SoundFont (*.sf2 *.sf3);;All files (*)"))))
             bass = self._label(lambda: op.bass_status)
             get = self._button("Download", op.download_bass_files)
-            self.syncers.append(lambda: get.setEnabled(m.sys.platform == "win32" and not op.bass_downloading))
+            self.syncers.append(lambda: get.setEnabled(m.sys.platform.startswith(("win32", "linux")) and not op.bass_downloading))
             form.addRow("BASSMIDI files", self._row(bass, get, self._button("Locate folder\u2026", self._locate_bass)))
             form.addRow(radio("VST synth", "vst"), only(
                 "vst", self._line(field("plug")),
@@ -29038,3 +29149,9 @@ if __name__ == "__main__":
     app = App()
     app.after(1500, show_qt_player, app)
     app.mainloop()
+    # The window is gone: end the process too.  A normal exit can wait forever for worker
+    # threads or audio libraries.
+    try:
+        atexit._run_exitfuncs()              # closes the VST editor, restores the timer
+    finally:
+        os._exit(0)
