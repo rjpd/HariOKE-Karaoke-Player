@@ -1,4 +1,4 @@
-<p align="center"><img src="/icon.png" alt="HariOKE icon" width="128"></p>
+<p align="center"><img src="icon.ico" alt="HariOKE icon" width="128"></p>
 
 <h1 align="center">HariOKE</h1>
 <p align="center"><b>v1.0.2 “Katana”</b> · Developed by RJPD</p>
